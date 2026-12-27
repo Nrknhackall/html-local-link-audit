@@ -1,6 +1,6 @@
 # HTML Local Link Audit
 
-Offline static audit for a directory of `.html` and `.htm` files. The tool finds duplicate `id` values, missing local files, missing fragments in scanned HTML documents, and references that escape the selected root. It does not fetch remote URLs or modify files. Python 3.11+; standard library only.
+Offline static audit for a directory of `.html` and `.htm` files. The tool finds duplicate `id` values, missing local files, missing fragments in scanned HTML documents, and references that escape the selected root. It does not follow symbolic links, Windows junctions, or other reparse points, fetch remote URLs, or modify files. Python 3.11+; standard library only.
 
 ## Usage
 

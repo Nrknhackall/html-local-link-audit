@@ -2,11 +2,15 @@
 from __future__ import annotations
 import argparse
 import json
+import os
+import stat
 import sys
 from dataclasses import asdict, dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+
+REPARSE_POINT = 0x400
 
 @dataclass
 class Issue:
@@ -49,11 +53,40 @@ def _read_document(path: Path) -> Document:
     parser.close()
     return parser
 
+def _is_reparse_point(info: os.stat_result) -> bool:
+    attributes = getattr(info, "st_file_attributes", 0)
+    return stat.S_ISLNK(info.st_mode) or bool(attributes & REPARSE_POINT)
+
 def audit(root: Path) -> Report:
     root = root.resolve()
-    files = sorted(p for p in root.rglob("*") if p.is_file() and not p.is_symlink() and p.suffix.lower() in {".html", ".htm"})
-    documents: dict[Path, Document] = {}
+    files: list[Path] = []
+    pending = [root]
     issues: list[Issue] = []
+    while pending:
+        directory = pending.pop()
+        try:
+            with os.scandir(directory) as iterator:
+                entries = sorted(iterator, key=lambda entry: (entry.name.casefold(), entry.name))
+        except OSError as exc:
+            relative = directory.relative_to(root).as_posix() or "."
+            issues.append(Issue(relative, "read_error", 1, exc.__class__.__name__))
+            continue
+        for entry in entries:
+            path = Path(entry.path)
+            relative = path.relative_to(root).as_posix()
+            try:
+                info = entry.stat(follow_symlinks=False)
+            except OSError as exc:
+                issues.append(Issue(relative, "read_error", 1, exc.__class__.__name__))
+                continue
+            if _is_reparse_point(info):
+                continue
+            if stat.S_ISDIR(info.st_mode):
+                pending.append(path)
+            elif stat.S_ISREG(info.st_mode) and path.suffix.lower() in {".html", ".htm"}:
+                files.append(path)
+    files.sort(key=lambda path: path.relative_to(root).as_posix().casefold())
+    documents: dict[Path, Document] = {}
     references = 0
     for path in files:
         relative = path.relative_to(root).as_posix()
@@ -62,7 +95,7 @@ def audit(root: Path) -> Report:
         except OSError as exc:
             issues.append(Issue(relative, "read_error", 1, exc.__class__.__name__))
             continue
-        documents[path.resolve()] = document
+        documents[path] = document
         for _identifier, line in document.duplicates:
             issues.append(Issue(relative, "duplicate_id", line))
     for path, document in documents.items():

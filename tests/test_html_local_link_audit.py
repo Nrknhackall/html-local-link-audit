@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -79,6 +80,27 @@ class HtmlAuditTests(unittest.TestCase):
             self.make(td, "index.html", '<p>ok</p>')
             self.make(td, "readme.txt", '<p id="x"></p>')
             self.assertEqual(audit(Path(td)).files, 1)
+
+    def test_directory_junction_is_not_traversed(self):
+        if os.name != "nt":
+            self.skipTest("directory junctions are Windows-specific")
+        with tempfile.TemporaryDirectory(prefix="html-link-junction ") as td:
+            root = Path(td) / "site"
+            outside = Path(td) / "outside"
+            root.mkdir()
+            outside.mkdir()
+            self.make(outside, "secret.html", '<p id="same"></p><p id="same"></p>')
+            junction = root / "assets"
+            created = subprocess.run(
+                ["cmd.exe", "/c", "mklink", "/J", str(junction), str(outside)],
+                capture_output=True, text=True, check=False,
+            )
+            if created.returncode:
+                self.skipTest("directory junction creation is unavailable")
+            self.make(root, "index.html", '<p id="inside"></p>')
+            report = audit(root)
+            self.assertEqual(report.files, 1)
+            self.assertEqual(report.issues, [])
 
 if __name__ == "__main__":
     unittest.main()

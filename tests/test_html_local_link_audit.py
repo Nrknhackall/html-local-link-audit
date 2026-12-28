@@ -43,6 +43,17 @@ class HtmlAuditTests(unittest.TestCase):
             self.assertEqual(audit(Path(td)).issues, [])
             self.assertEqual(audit(Path(td)).checked_references, 0)
 
+    def test_malformed_url_is_reported_without_aborting_scan(self):
+        with tempfile.TemporaryDirectory() as td:
+            self.make(td, "index.html", '<a href="http://[broken">x</a>')
+            report = audit(Path(td))
+            self.assertEqual(report.files, 1)
+            self.assertEqual(report.checked_references, 1)
+            self.assertEqual(
+                [(issue.code, issue.line, issue.target) for issue in report.issues],
+                [("invalid_reference", 1, "")],
+            )
+
     def test_path_escape_is_reported_without_reading_outside(self):
         with tempfile.TemporaryDirectory() as td:
             self.make(td, "site/index.html", '<a href="../../secret.html">x</a>')

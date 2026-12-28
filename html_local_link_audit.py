@@ -101,7 +101,12 @@ def audit(root: Path) -> Report:
     for path, document in documents.items():
         relative = path.relative_to(root).as_posix()
         for raw, line, is_href in document.references:
-            parts = urlsplit(raw)
+            try:
+                parts = urlsplit(raw)
+            except ValueError:
+                references += 1
+                issues.append(Issue(relative, "invalid_reference", line))
+                continue
             if parts.scheme or parts.netloc:
                 continue
             target_text = unquote(parts.path)

@@ -9,7 +9,7 @@ python html_local_link_audit.py .\site
 python -m unittest discover -s tests -v
 ```
 
-The JSON report contains relative file names, line numbers, and issue codes; it does not include HTML contents or link labels. Exit codes: `0` clean, `1` findings, `2` audit I/O failure. External and scheme URLs such as `https:`, `mailto:`, and `data:` are skipped. Local `href` and `src` targets are URL-decoded and checked beneath the selected directory.
+The JSON report contains relative file names, line numbers, and issue codes; it does not include HTML contents or link labels. Malformed URLs that cannot be parsed are reported as `invalid_reference`. Exit codes: `0` clean, `1` findings, `2` audit I/O failure. External and scheme URLs such as `https:`, `mailto:`, and `data:` are skipped. Local `href` and `src` targets are URL-decoded and checked beneath the selected directory.
 
 ## License
 
